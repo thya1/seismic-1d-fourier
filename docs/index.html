@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Propagasi Gelombang Seismik 1D pada Lapisan Batuan — Transformasi Fourier (Kreyszig)</title>
+  <meta name="description" content="Lampiran interaktif proyek akademik Propagasi Gelombang Seismik 1D pada Lapisan Batuan menggunakan Transformasi Fourier Uniter Kreyszig, Rumus d'Alembert, dan Solver Spektral FFT." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for Mathematical Equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+
+  <!-- Highlight.js for Python Code -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/atom-one-dark.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"
+    onload="hljs.highlightAll();"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- HERO HEADER -->
+  <header class="hero">
+    <div class="container">
+      <div class="hero-badge-row">
+        <span class="badge badge-gold">Lampiran Digital Interaktif (Target QR Code)</span>
+        <span class="badge">Konvensi Uniter Erwin Kreyszig</span>
+        <span class="badge">Verifikasi Spektral scipy.fft vs d'Alembert</span>
+        <span class="badge">Aset Publikasi 300 DPI</span>
+      </div>
+      <h1>Propagasi Gelombang Seismik 1D pada Lapisan Batuan Menggunakan Transformasi Fourier</h1>
+      <p class="hero-subtitle">
+        Studi analitik dan komputasi spektral perambatan pulsa sumber Gaussian pada medium <strong>Batupasir Jenuh Gas</strong> ($c_1 = 2200\text{ m/s}$) dan <strong>Batugamping Kompak</strong> ($c_2 = 4500\text{ m/s}$), mencakup dualisme resolusi spasial–spektral serta implikasi eksplorasi migas.
+      </p>
+
+      <div class="hero-meta-grid">
+        <div class="hero-meta-card">
+          <strong>Mata Kuliah</strong>
+          <span>[ISI NAMA MATA KULIAH]</span>
+        </div>
+        <div class="hero-meta-card">
+          <strong>Identitas Kelompok</strong>
+          <span>[ISI NOMOR/NAMA KELOMPOK] (5 Anggota)</span>
+        </div>
+        <div class="hero-meta-card">
+          <strong>Presisi Numerik FFT ($N = 8192$)</strong>
+          <span>Galat Maksimum $L_\infty \le 4{,}77 \times 10^{-15}\text{ m}$</span>
+        </div>
+        <div class="hero-meta-card">
+          <strong>URL Repositori / Halaman</strong>
+          <span><a href="https://thya1.github.io/seismic-1d-fourier/" style="color:#fef9e7;"><code>https://thya1.github.io/seismic-1d-fourier/</code></a></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY NAVIGATION -->
+  <nav class="top-nav" aria-label="Navigasi Bagian">
+    <div class="nav-inner">
+      <a href="#simulator">1. Simulator Interaktif</a>
+      <a href="#analitik">2. Penurunan Analitik (Kreyszig)</a>
+      <a href="#resolusi">3. Analisis Spektrum &amp; FWHM</a>
+      <a href="#visualisasi">4. Galeri Grafik 300 DPI</a>
+      <a href="#validasi">5. Validasi Numerik &amp; Geofisika</a>
+      <a href="#kode">6. Kode Python</a>
+      <a href="#tim">7. Kontribusi, Deklarasi AI &amp; Pustaka</a>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 1: SIMULATOR & ANIMASI INTERAKTIF                              -->
+    <!-- ===================================================================== -->
+    <section id="simulator" class="section-card">
+      <div class="section-header">
+        <h2>1. Simulator &amp; Animasi Propagasi Gelombang Interaktif</h2>
+        <span class="section-tag">Real-Time Radix-2 FFT + d'Alembert</span>
+      </div>
+      <p>
+        Gunakan panel kontrol di bawah ini untuk memutar animasi perambatan gelombang $u(x,t)$, melompat langsung ke keempat waktu <em>snapshot</em> wajib ($t = 0;\; 0{,}05;\; 0{,}10;\; 0{,}15\text{ s}$), membandingkan litologi, serta mengubah parameter ketajaman pulsa $\alpha \in [0{,}005,\; 0{,}200]\text{ m}^{-2}$ secara langsung. Mesin komputasi di peramban menjalankan <strong>Transformasi Fourier Cepat (Radix-2 FFT)</strong> yang diselaraskan dengan konvensi uniter Kreyszig sekaligus memverifikasinya terhadap rumus eksak d'Alembert pada setiap <em>frame</em>.
+      </p>
+
+      <div class="sim-toolbar">
+        <!-- Kontrol Waktu -->
+        <div class="control-group">
+          <label for="slider-time">
+            <span>Waktu Propagasi $t$:</span>
+            <strong id="lbl-time-val">0,150 s</strong>
+          </label>
+          <input type="range" id="slider-time" min="0.000" max="0.180" step="0.001" value="0.150" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btn-play">▶ Putar Animasi</button>
+            <button type="button" class="btn" id="btn-reset">↺ Reset</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" data-snap-t="0.00">0,00 s</button>
+            <button type="button" class="btn" data-snap-t="0.05">0,05 s</button>
+            <button type="button" class="btn" data-snap-t="0.10">0,10 s</button>
+            <button type="button" class="btn active" data-snap-t="0.15">0,15 s</button>
+          </div>
+        </div>
+
+        <!-- Kontrol Parameter Alpha -->
+        <div class="control-group">
+          <label for="slider-alpha">
+            <span>Parameter Lebar Pulsa $\alpha$:</span>
+            <strong id="lbl-alpha-val">0,010 m⁻²</strong>
+          </label>
+          <input type="range" id="slider-alpha" min="0.005" max="0.200" step="0.001" value="0.010" />
+          <div class="btn-row">
+            <button type="button" class="btn active" data-preset-alpha="0.01">Pulsa Lebar ($\alpha = 0{,}01$)</button>
+            <button type="button" class="btn" data-preset-alpha="0.10">Pulsa Tajam ($\alpha = 0{,}10$)</button>
+          </div>
+        </div>
+
+        <!-- Kontrol Litologi & Opsi Visual -->
+        <div class="control-group">
+          <label for="select-litho"><span>Pilihan Litologi &amp; Kecepatan Animasi:</span></label>
+          <select id="select-litho" class="form-select">
+            <option value="both" selected>Kedua Medium (Batupasir vs Batugamping)</option>
+            <option value="sandstone">Hanya Batupasir Jenuh Gas (c₁ = 2200 m/s)</option>
+            <option value="limestone">Hanya Batugamping Kompak (c₂ = 4500 m/s)</option>
+          </select>
+          <select id="select-speed" class="form-select">
+            <option value="0.25">Kecepatan Putar: 0,25× (Lambat / Detail)</option>
+            <option value="0.5" selected>Kecepatan Putar: 0,50× (Standar Akademik)</option>
+            <option value="1.0">Kecepatan Putar: 1,00× (Cepat)</option>
+          </select>
+          <div class="checkbox-row">
+            <label><input type="checkbox" id="chk-init" checked /> Pulsa awal $u(x,0)$</label>
+            <label><input type="checkbox" id="chk-fft" checked /> Titik FFT</label>
+            <label><input type="checkbox" id="chk-annot" checked /> Label $\Delta x$</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kanvas Utama Domain Ruang -->
+      <div class="canvas-panel">
+        <div class="canvas-panel-title">
+          <span>Domain Ruang: Simpangan Partikel $u(x, t)$ pada Lapisan Batuan</span>
+          <div class="legend-inline">
+            <span><i class="dot dot-navy"></i>Batupasir Jenuh Gas ($2200\text{ m/s}$)</span>
+            <span><i class="dot dot-vermilion"></i>Batugamping Kompak ($4500\text{ m/s}$)</span>
+            <span><i class="dot dot-gray"></i>Pulsa Awal $u(x,0)$</span>
+          </div>
+        </div>
+        <canvas id="canvas-wave" class="sim-canvas" height="310"></canvas>
+      </div>
+
+      <!-- Dua Kanvas Spektral -->
+      <div class="dual-canvas-grid">
+        <div class="canvas-panel">
+          <div class="canvas-panel-title">
+            <span>Spektrum Kreyszig $|\hat{u}(\omega, 0)|$ &amp; Modulasi $|\hat{u}(\omega, t)|$</span>
+          </div>
+          <canvas id="canvas-spec" class="sim-canvas" height="255"></canvas>
+        </div>
+        <div class="canvas-panel">
+          <div class="canvas-panel-title">
+            <span>Bandwidth Frekuensi Temporal $f = \frac{c\omega}{2\pi}$ (Arsir Hijau: 10–80 Hz)</span>
+          </div>
+          <canvas id="canvas-freq" class="sim-canvas" height="255"></canvas>
+        </div>
+      </div>
+
+      <!-- Telemetri Kuantitatif Live -->
+      <div class="telemetry-grid">
+        <div class="metric-box">
+          <span class="metric-label">Puncak Batupasir ($\pm c_1 t$)</span>
+          <span class="metric-value" id="met-peak-sand">±330,0 m</span>
+        </div>
+        <div class="metric-box vermilion">
+          <span class="metric-label">Puncak Batugamping ($\pm c_2 t$)</span>
+          <span class="metric-value" id="met-peak-lime">±675,0 m</span>
+        </div>
+        <div class="metric-box gold">
+          <span class="metric-label">Separasi Antar-Litologi $\Delta x$</span>
+          <span class="metric-value" id="met-sep-dx">345,0 m</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Lebar Spasial $\text{FWHM}_x$ ($\sigma_x$)</span>
+          <span class="metric-value" id="met-fwhm-x">16,65 m (σₓ=7,07 m)</span>
+        </div>
+        <div class="metric-box vermilion">
+          <span class="metric-label">Lebar Spektral $\text{FWHM}_\omega$ ($\sigma_\omega$)</span>
+          <span class="metric-value" id="met-fwhm-w">0,333 rad/m (σ_ω=0,141)</span>
+        </div>
+        <div class="metric-box teal">
+          <span class="metric-label">Hasil Kali Ketidakpastian $\sigma_x \sigma_\omega$</span>
+          <span class="metric-value" id="met-uncert">1,0000 (Eksak = 1)</span>
+        </div>
+        <div class="metric-box gold">
+          <span class="metric-label">Frekuensi $f_{1/2}$ (Pasir / Gamping)</span>
+          <span class="metric-value" id="met-bw-hz">58,3 / 119,3 Hz</span>
+        </div>
+        <div class="metric-box teal">
+          <span class="metric-label">Galat Live $L_\infty$ (FFT vs d'Alembert)</span>
+          <span class="metric-value" id="met-fft-err">4.44e-16 m</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 2: PENURUNAN ANALITIK LENGKAP (KONVENSI KREYSZIG)               -->
+    <!-- ===================================================================== -->
+    <section id="analitik" class="section-card">
+      <div class="section-header">
+        <h2>2. Penurunan Analitik Lengkap (Konvensi Erwin Kreyszig)</h2>
+        <span class="section-tag">Advanced Engineering Mathematics, Bab 11–12</span>
+      </div>
+
+      <h3>2.1 Formulasi Model Gelombang Seismik 1D dan Konvensi Transformasi Fourier Uniter</h3>
+      <p>
+        Perambatan gelombang kompresi elastis satu dimensi (<em>P-wave</em>) pada lapisan batuan homogen, isotropik, dan tak hingga tanpa redaman intrinsik dimodelkan oleh persamaan diferensial parsial (PDP) hiperbolik orde dua:
+      </p>
+      <div class="math-step">
+        <div class="math-step-title">Persamaan Gelombang 1D &amp; Syarat Awal Gaussian</div>
+        $$\frac{\partial^2 u}{\partial t^2} = c^2 \frac{\partial^2 u}{\partial x^2}, \qquad -\infty &lt; x &lt; \infty, \quad t &gt; 0$$
+        $$u(x,0) = A e^{-\alpha x^2}, \qquad \frac{\partial u}{\partial t}(x,0) = 0, \qquad \lim_{|x|\to\infty} u(x,t) = 0, \qquad \lim_{|x|\to\infty} \frac{\partial u}{\partial x}(x,t) = 0$$
+      </div>
+      <p>
+        Di sini $u(x,t)$ menyatakan simpangan partikel batuan ($\text{m}$), $c = \sqrt{(K + \frac{4}{3}\mu)/\rho}$ adalah cepat rambat gelombang kompresi ($\text{m/s}$), $A$ adalah amplitudo simpangan sumber awal ($\text{m}$), dan $\alpha &gt; 0$ adalah parameter ketajaman spasial pulsa ($\text{m}^{-2}$). Agar eksponen $-\alpha x^2$ tak berdimensi, dimensi $[\alpha]$ wajib bernilai $\text{L}^{-2}$ ($\text{m}^{-2}$).
+      </p>
+      <p>
+        Sesuai konvensi uniter <strong>Erwin Kreyszig</strong> (<em>Advanced Engineering Mathematics</em>, 10th ed., Subbab 11.7), pasangan Transformasi Fourier maju dan invers terhadap variabel ruang $x$ didefinisikan dengan faktor simetris $\frac{1}{\sqrt{2\pi}}$:
+      </p>
+      <div class="math-step">
+        <div class="math-step-title">Pasangan Transformasi Fourier Uniter (Kreyszig)</div>
+        $$\hat{u}(\omega, t) = \mathcal{F}\{u(x,t)\} = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} u(x,t) e^{-i\omega x}\,dx$$
+        $$u(x,t) = \mathcal{F}^{-1}\{\hat{u}(\omega,t)\} = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \hat{u}(\omega,t) e^{i\omega x}\,d\omega$$
+      </div>
+      <div class="callout-box">
+        <strong>Makna Fisis Variabel Spektral $\omega$ dan Relasi Dispersi:</strong> Karena transformasi diintegralkan terhadap koordinat ruang $x$ ($\text{m}$), argumen eksponen $-i\omega x$ mengharuskan $\omega$ memiliki satuan $\text{rad/m}$. Secara fisis, $\omega$ berperan sebagai <em>bilangan gelombang sudut</em> (frekuensi sudut spasial, lazim ditulis $k$ dalam literatur geofisika). Pada medium elastis non-dispersif, bilangan gelombang $\omega$ terhubung linier dengan frekuensi sudut temporal $\Omega$ ($\text{rad/s}$) dan frekuensi siklik seismik $f$ ($\text{Hz}$) melalui relasi dispersi $\Omega = c\omega$ atau $f = \frac{c\omega}{2\pi}$. Dimensi spektrum adalah $[\hat{u}] = [u][dx] = \text{m}^2$.
+      </div>
+
+      <h3>2.2 Reduksi PDP menjadi PDB Orde Dua di Domain Spektral</h3>
+      <p>
+        Terapkan operator $\mathcal{F}\{\cdot\}$ pada kedua ruas persamaan gelombang. Untuk ruas kiri, turunan waktu dapat dipertukarkan dengan integral ruang berdasarkan aturan Leibniz karena kemulusan dan peluruhan eksponensial pulsa Gaussian:
+      </p>
+      <div class="math-step">
+        $$\mathcal{F}\left\{\frac{\partial^2 u}{\partial t^2}\right\} = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \frac{\partial^2 u(x,t)}{\partial t^2} e^{-i\omega x}\,dx = \frac{d^2}{dt^2}\left(\frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} u(x,t) e^{-i\omega x}\,dx\right) = \frac{d^2 \hat{u}(\omega,t)}{dt^2}$$
+      </div>
+      <p>
+        Untuk ruas kanan, lakukan integrasi parsial dua kali terhadap $x$ dengan memberlakukan syarat batas peluruhan jauh $u(x,t) \to 0$ dan $\frac{\partial u}{\partial x}(x,t) \to 0$ saat $|x| \to \infty$:
+      </p>
+      <div class="math-step">
+        $$\begin{aligned}
+        \mathcal{F}\left\{\frac{\partial^2 u}{\partial x^2}\right\}
+        &amp;= \frac{1}{\sqrt{2\pi}} \left[\frac{\partial u}{\partial x} e^{-i\omega x}\right]_{-\infty}^{\infty} - \frac{(-i\omega)}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \frac{\partial u}{\partial x} e^{-i\omega x}\,dx \\
+        &amp;= 0 + \frac{i\omega}{\sqrt{2\pi}} \left( \left[u(x,t) e^{-i\omega x}\right]_{-\infty}^{\infty} - (-i\omega) \int_{-\infty}^{\infty} u(x,t) e^{-i\omega x}\,dx \right) = (i\omega)^2 \hat{u}(\omega,t) = -\omega^2 \hat{u}(\omega,t)
+        \end{aligned}$$
+      </div>
+      <p>
+        Substitusi kedua hasil tersebut ke dalam PDP menghasilkan persamaan diferensial biasa (PDB) harmonik sederhana orde dua terhadap $t$ yang terparameterisasi oleh $\omega$:
+      </p>
+      <div class="math-step">
+        <div class="math-step-title">PDB Spektral Orde Dua</div>
+        $$\frac{d^2 \hat{u}}{dt^2} + (c\omega)^2 \hat{u} = 0$$
+      </div>
+
+      <h3>2.3 Transformasi Syarat Awal (Pelengkapan Kuadrat Integral Gaussian)</h3>
+      <p>
+        Transformasi syarat awal kecepatan $\frac{\partial u}{\partial t}(x,0) = 0$ langsung memberikan $\frac{\partial \hat{u}}{\partial t}(\omega,0) = 0$. Untuk syarat awal simpangan $u(x,0) = A e^{-\alpha x^2}$, kita lengkapi kuadrat sempurna pada eksponen $-\alpha x^2 - i\omega x = -\alpha\left(x + \frac{i\omega}{2\alpha}\right)^2 - \frac{\omega^2}{4\alpha}$:
+      </p>
+      <div class="math-step">
+        $$\begin{aligned}
+        \hat{u}(\omega, 0)
+        &amp;= \frac{A}{\sqrt{2\pi}} \int_{-\infty}^{\infty} e^{-\alpha x^2 - i\omega x}\,dx
+        = \frac{A}{\sqrt{2\pi}} e^{-\frac{\omega^2}{4\alpha}} \int_{-\infty}^{\infty} e^{-\alpha\left(x + \frac{i\omega}{2\alpha}\right)^2}\,dx \\
+        &amp;= \frac{A}{\sqrt{2\pi}} e^{-\frac{\omega^2}{4\alpha}} \left(\sqrt{\frac{\pi}{\alpha}}\right) = \frac{A}{\sqrt{2\alpha}} e^{-\frac{\omega^2}{4\alpha}}
+        \end{aligned}$$
+      </div>
+      <p>
+        Menggunakan substitusi $z = \sqrt{\alpha}\left(x + \frac{i\omega}{2\alpha}\right)$ serta teorema integral kontur Cauchy (menggeser garis integrasi sejajar sumbu riil kembali ke $\mathbb{R}$ menggunakan integral Gaussian baku $\int_{-\infty}^{\infty} e^{-z^2}\,dz = \sqrt{\pi}$), diperoleh spektrum awal riil berbentuk Gaussian murni berdimensi $[A]/[\sqrt{\alpha}] = \text{m}/\text{m}^{-1} = \text{m}^2$.
+      </p>
+
+      <h3>2.4 Solusi PDB, Inversi Transformasi Fourier, dan Kesetaraan Eksak d'Alembert</h3>
+      <p>
+        Solusi umum PDB $\frac{d^2\hat{u}}{dt^2} + (c\omega)^2\hat{u} = 0$ adalah $\hat{u}(\omega,t) = C_1(\omega)\cos(c\omega t) + C_2(\omega)\sin(c\omega t)$. Penerapan syarat awal $\hat{u}(\omega,0)$ dan $\frac{\partial \hat{u}}{\partial t}(\omega,0) = c\omega C_2(\omega) = 0$ menghasilkan $C_2(\omega) = 0$ dan $C_1(\omega) = \hat{u}(\omega,0)$, sehingga:
+      </p>
+      <div class="math-step">
+        $$\hat{u}(\omega, t) = \hat{u}(\omega, 0)\cos(c\omega t) = \frac{A}{\sqrt{2\alpha}} e^{-\frac{\omega^2}{4\alpha}} \cos(c\omega t)$$
+      </div>
+      <p>
+        Untuk melakukan inversi Transformasi Fourier, uraikan fungsi kosinus melalui identitas Euler $\cos(c\omega t) = \frac{1}{2}\left(e^{-ic\omega t} + e^{ic\omega t}\right)$ lalu substitusikan ke dalam integral invers Kreyszig:
+      </p>
+      <div class="math-step">
+        $$\begin{aligned}
+        u(x,t)
+        &amp;= \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \hat{u}(\omega, 0) \left[\frac{e^{-ic\omega t} + e^{ic\omega t}}{2}\right] e^{i\omega x}\,d\omega \\
+        &amp;= \frac{1}{2} \left[ \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \hat{u}(\omega, 0) e^{i\omega(x - ct)}\,d\omega + \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} \hat{u}(\omega, 0) e^{i\omega(x + ct)}\,d\omega \right] \\
+        &amp;= \frac{1}{2}\left[u(x - ct, 0) + u(x + ct, 0)\right] = \frac{A}{2}\left[e^{-\alpha(x - ct)^2} + e^{-\alpha(x + ct)^2}\right]
+        \end{aligned}$$
+      </div>
+      <p>
+        Sebagai verifikasi silang independen, rumus umum <strong>d'Alembert</strong> untuk masalah nilai awal pada domain tak hingga dengan $u(x,0) = f(x)$ dan $u_t(x,0) = g(x)$ dinyatakan sebagai:
+      </p>
+      <div class="math-step">
+        $$u_{\text{d'Alembert}}(x,t) = \frac{1}{2}\left[f(x - ct) + f(x + ct)\right] + \frac{1}{2c}\int_{x - ct}^{x + ct} g(s)\,ds = \frac{A}{2}\left[e^{-\alpha(x - ct)^2} + e^{-\alpha(x + ct)^2}\right]$$
+      </div>
+      <p>
+        Karena $g(x) = 0$, suku integral lenyap secara identik dan solusi d'Alembert terbukti <strong>100% ekuivalen secara analitik</strong> dengan hasil inversi Transformasi Fourier Kreyszig. Secara fisis, pulsa diam beramplitudo $A$ terbelah simetris menjadi dua gelombang berjalan beramplitudo $\frac{A}{2}$ yang merambat ke kanan ($x = +ct$) dan ke kiri ($x = -ct$) tanpa mengalami distorsi bentuk (non-dispersif).
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 3: ANALISIS SPEKTRUM, FWHM, & PRINSIP KETIDAKPASTIAN            -->
+    <!-- ===================================================================== -->
+    <section id="resolusi" class="section-card">
+      <div class="section-header">
+        <h2>3. Analisis Kuantitatif Lebar Spektrum, FWHM, &amp; Prinsip Ketidakpastian</h2>
+        <span class="section-tag">Resolusi Spasial vs Bandwidth Seismik</span>
+      </div>
+
+      <p>
+        Padankan profil Gaussian di domain ruang dan domain bilangan gelombang terhadap bentuk baku Gaussian $\exp\left(-\frac{\xi^2}{2\sigma^2}\right)$:
+      </p>
+      <div class="math-step">
+        $$u(x,0) = A e^{-\alpha x^2} = A e^{-\frac{x^2}{2\sigma_x^2}} \implies \sigma_x = \frac{1}{\sqrt{2\alpha}}, \qquad |\hat{u}(\omega,0)| = \frac{A}{\sqrt{2\alpha}} e^{-\frac{\omega^2}{4\alpha}} = \hat{u}_{\max} e^{-\frac{\omega^2}{2\sigma_\omega^2}} \implies \sigma_\omega = \sqrt{2\alpha}$$
+      </div>
+      <p>
+        Hasil kali kedua simpangan baku amplitudo menghasilkan konstanta invarian yang tak bergantung pada $\alpha$:
+      </p>
+      <div class="math-step">
+        $$\sigma_x \sigma_\omega = \left(\frac{1}{\sqrt{2\alpha}}\right)\left(\sqrt{2\alpha}\right) = 1 \qquad \left(\text{atau dalam norma energi } L^2\text{ Gabor–Heisenberg: } \Delta x_{\text{RMS}}\Delta\omega_{\text{RMS}} = \frac{1}{2\sqrt{\alpha}}\cdot\sqrt{\alpha} = \frac{1}{2}\right)$$
+      </div>
+      <p>
+        Ukuran lebar penuh pada separuh maksimum (<em>Full Width at Half Maximum</em>, FWHM) ditentukan dari syarat $u(x_{1/2},0) = \frac{1}{2}A$ dan $|\hat{u}(\omega_{1/2},0)| = \frac{1}{2}|\hat{u}(0,0)|$:
+      </p>
+      <div class="math-step">
+        $$\text{FWHM}_x = 2x_{1/2} = 2\sqrt{\frac{\ln 2}{\alpha}} = 2\sqrt{2\ln 2}\,\sigma_x, \qquad \text{FWHM}_\omega = 2\omega_{1/2} = 4\sqrt{\alpha\ln 2} = 2\sqrt{2\ln 2}\,\sigma_\omega, \qquad \text{FWHM}_x \cdot \text{FWHM}_\omega = 8\ln 2 \approx 5{,}5452\text{ rad}$$
+      </div>
+
+      <p>
+        Perbandingan numerik lengkap antara pulsa lebar ($\alpha = 0{,}01\text{ m}^{-2}$) dan pulsa tajam ($\alpha = 0{,}10\text{ m}^{-2}$) dirangkum pada <strong>Tabel 1</strong>. Ketika $\alpha$ diperbesar $10$ kali lipat, lebar pulsa spasial menyempit sebesar faktor $\sqrt{10} \approx 3{,}162$ kali (meningkatkan ketajaman resolusi vertikal lapisan tipis), namun lebar pita spektral $\text{FWHM}_\omega$ serta kebutuhan frekuensi temporal $f_{1/2}$ wajib melebar sebesar faktor $\sqrt{10} \approx 3{,}162$ kali.
+      </p>
+
+      <div class="table-wrap">
+        <div class="table-caption">Tabel 1. Perbandingan Kuantitatif Karakteristik Spasial, Spektral (Kreyszig), dan Frekuensi Efektif pada $\alpha = 0{,}01\text{ m}^{-2}$ vs $\alpha = 0{,}10\text{ m}^{-2}$ ($A = 1\text{ m}$).</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Parameter Kuantitatif</th>
+              <th>Rumus Analitik</th>
+              <th>Pulsa Lebar ($\alpha = 0{,}01\text{ m}^{-2}$)</th>
+              <th>Pulsa Tajam ($\alpha = 0{,}10\text{ m}^{-2}$)</th>
+              <th>Rasio Perubahan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Simpangan baku spasial $\sigma_x$ (m)</td>
+              <td>$1 / \sqrt{2\alpha}$</td>
+              <td class="num">7,0711</td>
+              <td class="num">2,2361</td>
+              <td class="num">$1 / \sqrt{10} \approx 0{,}3162\times$</td>
+            </tr>
+            <tr>
+              <td>Lebar spasial $\text{FWHM}_x$ (m)</td>
+              <td>$2\sqrt{\ln 2 / \alpha}$</td>
+              <td class="num">16,6511</td>
+              <td class="num">5,2655</td>
+              <td class="num">$1 / \sqrt{10} \approx 0{,}3162\times$</td>
+            </tr>
+            <tr>
+              <td>Puncak spektrum $|\hat{u}(0,0)|$ ($\text{m}^2$)</td>
+              <td>$A / \sqrt{2\alpha}$</td>
+              <td class="num">7,0711</td>
+              <td class="num">2,2361</td>
+              <td class="num">$1 / \sqrt{10} \approx 0{,}3162\times$</td>
+            </tr>
+            <tr>
+              <td>Simpangan baku spektral $\sigma_\omega$ (rad/m)</td>
+              <td>$\sqrt{2\alpha}$</td>
+              <td class="num">0,14142</td>
+              <td class="num">0,44721</td>
+              <td class="num">$\sqrt{10} \approx 3{,}1623\times$</td>
+            </tr>
+            <tr>
+              <td>Lebar spektral $\text{FWHM}_\omega$ (rad/m)</td>
+              <td>$4\sqrt{\alpha\ln 2}$</td>
+              <td class="num">0,33302</td>
+              <td class="num">1,05311</td>
+              <td class="num">$\sqrt{10} \approx 3{,}1623\times$</td>
+            </tr>
+            <tr>
+              <td>Hasil kali ketidakpastian $\sigma_x \sigma_\omega$ (rad)</td>
+              <td>$1$</td>
+              <td class="num">1,0000</td>
+              <td class="num">1,0000</td>
+              <td class="num">Invarian ($1{,}0000$)</td>
+            </tr>
+            <tr>
+              <td>Hasil kali $\text{FWHM}_x \cdot \text{FWHM}_\omega$ (rad)</td>
+              <td>$8\ln 2$</td>
+              <td class="num">5,5452</td>
+              <td class="num">5,5452</td>
+              <td class="num">Invarian ($5{,}5452$)</td>
+            </tr>
+            <tr>
+              <td>Frekuensi paruh $f_{1/2}$ Batupasir ($c_1 = 2200\text{ m/s}$)</td>
+              <td>$c_1\sqrt{\alpha\ln 2} / \pi$</td>
+              <td class="num">58,30 Hz</td>
+              <td class="num">184,37 Hz</td>
+              <td class="num">$\sqrt{10} \approx 3{,}1623\times$</td>
+            </tr>
+            <tr>
+              <td>Frekuensi paruh $f_{1/2}$ Batugamping ($c_2 = 4500\text{ m/s}$)</td>
+              <td>$c_2\sqrt{\alpha\ln 2} / \pi$</td>
+              <td class="num">119,25 Hz</td>
+              <td class="num">377,12 Hz</td>
+              <td class="num">$\sqrt{10} \approx 3{,}1623\times$</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 4: GALERI VISUALISASI PUBLIKASI 300 DPI                        -->
+    <!-- ===================================================================== -->
+    <section id="visualisasi" class="section-card">
+      <div class="section-header">
+        <h2>4. Galeri Visualisasi Publikasi (300 DPI PNG &amp; Vektor SVG)</h2>
+        <span class="section-tag">Klik Gambar untuk Memperbesar</span>
+      </div>
+      <p>
+        Seluruh grafik berikut dibangkitkan secara terprogram oleh skrip <code>simulation/main_simulation.py</code> pada resolusi cetak 300 DPI. Sebagaimana tampak pada <strong>Gambar 1</strong> dan <strong>Gambar 2</strong>, perbedaan cepat rambat <em>P-wave</em> menyebabkan separasi puncak gelombang yang membesar secara linier hingga mencapai $\Delta x = 345\text{ m}$ pada $t = 0{,}15\text{ s}$. Selanjutnya, <strong>Gambar 3</strong> memperlihatkan dualisme lebar pulsa spasial dan spektrum bilangan gelombang, <strong>Gambar 4</strong> membuktikan ketepatan metode spektral FFT hingga batas presisi mesin IEEE-754, dan <strong>Gambar 5</strong> memetakan konsekuensi <em>bandwidth</em> frekuensi temporal pada kedua litologi.
+      </p>
+
+      <!-- Gambar 1 -->
+      <figure class="figure-card">
+        <img src="assets/fig1_waterfall_comparison.png" data-highres="assets/fig1_waterfall_comparison.png"
+          alt="Gambar 1 Waterfall Comparison" class="zoomable-fig" loading="lazy" />
+        <figcaption class="figure-caption">
+          <strong>Gambar 1.</strong> Diagram <em>waterfall</em> komparatif perambatan gelombang seismik 1D $u(x,t)$ pada $t = 0{,}00;\; 0{,}05;\; 0{,}10;\; 0{,}15\text{ s}$ ($A = 1\text{ m}$, $\alpha = 0{,}01\text{ m}^{-2}$) untuk (a) Batupasir Jenuh Gas ($c_1 = 2200\text{ m/s}$) dan (b) Batugamping Kompak ($c_2 = 4500\text{ m/s}$), memperlihatkan pemisahan simetris sepanjang garis karakteristik $x = \pm ct$ serta kesesuaian titik numerik <code>scipy.fft</code> dengan solusi analitik.
+        </figcaption>
+        <div class="figure-actions">
+          <a href="assets/fig1_waterfall_comparison.png" download>⬇ Unduh PNG (300 DPI)</a>
+          <a href="assets/fig1_waterfall_comparison.svg" download>⬇ Unduh Vektor SVG</a>
+        </div>
+      </figure>
+
+      <!-- Gambar 2 -->
+      <figure class="figure-card">
+        <img src="assets/fig2_overlay_and_zoom.png" data-highres="assets/fig2_overlay_and_zoom.png"
+          alt="Gambar 2 Overlay and Zoom" class="zoomable-fig" loading="lazy" />
+        <figcaption class="figure-caption">
+          <strong>Gambar 2.</strong> Evaluasi profil gelombang pada $t = 0{,}15\text{ s}$: (a) perbandingan domain penuh yang menunjukkan puncak Batupasir Jenuh Gas di $\pm 330\text{ m}$ dan Batugamping Kompak di $\pm 675\text{ m}$; (b) perbesaran koridor rambat kanan dengan separasi puncak $\Delta x = 345{,}0\text{ m}$; serta (c) perbesaran koordinat lokal $\xi = x - ct$ yang membuktikan sifat non-dispersif ($\text{FWHM}_x = 16{,}65\text{ m}$ tetap terjaga).
+        </figcaption>
+        <div class="figure-actions">
+          <a href="assets/fig2_overlay_and_zoom.png" download>⬇ Unduh PNG (300 DPI)</a>
+          <a href="assets/fig2_overlay_and_zoom.svg" download>⬇ Unduh Vektor SVG</a>
+        </div>
+      </figure>
+
+      <!-- Gambar 3 -->
+      <figure class="figure-card">
+        <img src="assets/fig3_spectrum_resolution.png" data-highres="assets/fig3_spectrum_resolution.png"
+          alt="Gambar 3 Spectrum Resolution" class="zoomable-fig" loading="lazy" />
+        <figcaption class="figure-caption">
+          <strong>Gambar 3.</strong> Perbandingan pengaruh parameter $\alpha = 0{,}01\text{ m}^{-2}$ (pulsa lebar) terhadap $\alpha = 0{,}10\text{ m}^{-2}$ (pulsa tajam): (a) profil spasial $u(x,0)$ beserta penyempitan $\text{FWHM}_x$ dari $16{,}65\text{ m}$ menjadi $5{,}27\text{ m}$; dan (b) spektrum frekuensi spasial $|\hat{u}(\omega,0)|$ sesuai konvensi uniter Kreyszig yang menunjukkan pelebaran $\text{FWHM}_\omega$ dari $0{,}333\text{ rad/m}$ menjadi $1{,}053\text{ rad/m}$ serta himpitan eksak titik <code>scipy.fft</code>.
+        </figcaption>
+        <div class="figure-actions">
+          <a href="assets/fig3_spectrum_resolution.png" download>⬇ Unduh PNG (300 DPI)</a>
+          <a href="assets/fig3_spectrum_resolution.svg" download>⬇ Unduh Vektor SVG</a>
+        </div>
+      </figure>
+
+      <!-- Gambar 4 -->
+      <figure class="figure-card">
+        <img src="assets/fig4_fft_validation_error.png" data-highres="assets/fig4_fft_validation_error.png"
+          alt="Gambar 4 FFT Validation Error" class="zoomable-fig" loading="lazy" />
+        <figcaption class="figure-caption">
+          <strong>Gambar 4.</strong> Verifikasi akurasi numerik solver spektral FFT ($N = 8192$, $x \in [-1000, 1000)\text{ m}$): (a) distribusi spasial galat mutlak $|u_{\text{FFT}}(x,t) - u_{\text{d'Alembert}}(x,t)|$ pada $t = 0{,}15\text{ s}$ dalam skala logaritmik di sekitar presisi mesin IEEE-754 ($\varepsilon \approx 2{,}22 \times 10^{-16}$); dan (b) konsistensi norma galat $L_\infty$ dan $L_2$ RMSE pada seluruh waktu pengamatan tanpa gejala <em>wrap-around</em>.
+        </figcaption>
+        <div class="figure-actions">
+          <a href="assets/fig4_fft_validation_error.png" download>⬇ Unduh PNG (300 DPI)</a>
+          <a href="assets/fig4_fft_validation_error.svg" download>⬇ Unduh Vektor SVG</a>
+        </div>
+      </figure>
+
+      <!-- Gambar 5 -->
+      <figure class="figure-card">
+        <img src="assets/fig5_temporal_bandwidth_litologi.png" data-highres="assets/fig5_temporal_bandwidth_litologi.png"
+          alt="Gambar 5 Temporal Bandwidth" class="zoomable-fig" loading="lazy" />
+        <figcaption class="figure-caption">
+          <strong>Gambar 5.</strong> Konversi spektrum bilangan gelombang ke domain frekuensi temporal seismik $f = \frac{c\omega}{2\pi}$: (a) perbedaan frekuensi paruh-maksimum $f_{1/2}$ antara Batupasir Jenuh Gas ($58{,}3\text{ Hz}$) dan Batugamping Kompak ($119{,}3\text{ Hz}$) pada $\alpha = 0{,}01\text{ m}^{-2}$ relatif terhadap pita seismik refleksi tipikal ($10\text{–}80\text{ Hz}$); serta (b) lonjakan kebutuhan <em>bandwidth</em> frekuensi tinggi saat pulsa dipertajam menjadi $\alpha = 0{,}10\text{ m}^{-2}$.
+        </figcaption>
+        <div class="figure-actions">
+          <a href="assets/fig5_temporal_bandwidth_litologi.png" download>⬇ Unduh PNG (300 DPI)</a>
+          <a href="assets/fig5_temporal_bandwidth_litologi.svg" download>⬇ Unduh Vektor SVG</a>
+        </div>
+      </figure>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 5: TABEL VALIDASI NUMERIK & INTERPRETASI GEOFISIKA MIGAS       -->
+    <!-- ===================================================================== -->
+    <section id="validasi" class="section-card">
+      <div class="section-header">
+        <h2>5. Validasi Numerik FFT &amp; Interpretasi Geofisika Eksplorasi Migas</h2>
+        <span class="section-tag">Presisi Mesin &amp; Rock Physics</span>
+      </div>
+
+      <h3>5.1 Penyelarasan Skala Diskrit <code>scipy.fft</code> terhadap Konvensi Kreyszig</h3>
+      <p>
+        Implementasi baku <code>scipy.fft.fft</code> menghitung jumlah Riemann diskrit tanpa faktor $\frac{1}{\sqrt{2\pi}}$ dan mengasumsikan titik asal $x = 0$ berada pada indeks ke-$0$. Agar spektrum numerik <strong>identik secara skala maupun fasa</strong> dengan transformasi analitik Kreyszig pada grid seragam $x_j = \left(j - \frac{N}{2}\right)\Delta x$ ($j = 0, \dots, N-1$, $\Delta x = \frac{L}{N} = 0{,}244140625\text{ m}$), diterapkan pergeseran sirkular <code>ifftshift</code> sebelum transformasi maju serta faktor skala $\frac{\Delta x}{\sqrt{2\pi}}$:
+      </p>
+      <div class="math-step">
+        $$\hat{u}_{\text{FFT}}(\omega_k, 0) = \text{fftshift}\!\left(\frac{\Delta x}{\sqrt{2\pi}}\,\text{fft}\big(\text{ifftshift}(u(x_j,0))\big)\right), \qquad u_{\text{FFT}}(x_j, t) = \operatorname{Re}\!\left\{\text{fftshift}\!\left(\text{ifft}\!\left(\text{ifftshift}\big(\hat{u}_{\text{FFT}}(\omega_k,0)\cos(c\omega_k t)\big)\frac{\sqrt{2\pi}}{\Delta x}\right)\right)\right\}$$
+      </div>
+      <p>
+        Hasil pengujian kuantitatif pada <strong>Tabel 2</strong> (untuk $\alpha = 0{,}01\text{ m}^{-2}$) dan <strong>Tabel 3</strong> (untuk pulsa tajam $\alpha = 0{,}10\text{ m}^{-2}$) mengonfirmasi bahwa galat maksimum $L_\infty$ bertahan pada orde $10^{-16}\text{–}10^{-15}\text{ m}$. Penyangga jarak batas sebesar $1000 - 675 = 325\text{ m}$ ($\approx 46\sigma_x$) menjamin nilai ekor Gaussian di tepi domain meluruh di bawah batas <em>underflow</em> IEEE-754 ($\exp(-1056{,}25) = 0$), sehingga artefak <em>periodic wrap-around</em> tereliminasi sepenuhnya.
+      </p>
+
+      <div class="table-wrap">
+        <div class="table-caption">Tabel 2. Rekapitulasi Posisi Puncak, Amplitudo, dan Galat Numerik Solver Spektral FFT terhadap Solusi Eksak d'Alembert pada Pulsa Utama ($\alpha = 0{,}01\text{ m}^{-2}$, $N = 8192$, $L = 2000\text{ m}$).</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Litologi Medium</th>
+              <th>$c$ (m/s)</th>
+              <th>Waktu $t$ (s)</th>
+              <th>Puncak Kiri / Kanan (m)</th>
+              <th>Amplitudo Puncak (m)</th>
+              <th>Galat Maksimum $L_\infty$ (m)</th>
+              <th>Galat $L_2$ RMSE (m)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Batupasir Jenuh Gas</td>
+              <td class="num">2200</td>
+              <td class="num">0,00</td>
+              <td class="num">0,0 / 0,0</td>
+              <td class="num">1,0000</td>
+              <td class="num">2,220e-16</td>
+              <td class="num">2,483e-17</td>
+            </tr>
+            <tr>
+              <td>Batupasir Jenuh Gas</td>
+              <td class="num">2200</td>
+              <td class="num">0,05</td>
+              <td class="num">-110,0 / +110,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">2,776e-16</td>
+              <td class="num">6,335e-17</td>
+            </tr>
+            <tr>
+              <td>Batupasir Jenuh Gas</td>
+              <td class="num">2200</td>
+              <td class="num">0,10</td>
+              <td class="num">-220,0 / +220,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">4,441e-16</td>
+              <td class="num">1,192e-16</td>
+            </tr>
+            <tr>
+              <td>Batupasir Jenuh Gas</td>
+              <td class="num">2200</td>
+              <td class="num">0,15</td>
+              <td class="num">-330,0 / +330,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">7,216e-16</td>
+              <td class="num">2,075e-16</td>
+            </tr>
+            <tr>
+              <td>Batugamping Kompak</td>
+              <td class="num">4500</td>
+              <td class="num">0,00</td>
+              <td class="num">0,0 / 0,0</td>
+              <td class="num">1,0000</td>
+              <td class="num">2,220e-16</td>
+              <td class="num">2,483e-17</td>
+            </tr>
+            <tr>
+              <td>Batugamping Kompak</td>
+              <td class="num">4500</td>
+              <td class="num">0,05</td>
+              <td class="num">-225,0 / +225,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">3,224e-16</td>
+              <td class="num">1,146e-16</td>
+            </tr>
+            <tr>
+              <td>Batugamping Kompak</td>
+              <td class="num">4500</td>
+              <td class="num">0,10</td>
+              <td class="num">-450,0 / +450,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">7,772e-16</td>
+              <td class="num">2,509e-16</td>
+            </tr>
+            <tr>
+              <td>Batugamping Kompak</td>
+              <td class="num">4500</td>
+              <td class="num">0,15</td>
+              <td class="num">-675,0 / +675,0</td>
+              <td class="num">0,5000</td>
+              <td class="num">1,388e-15</td>
+              <td class="num">2,946e-16</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-caption">Tabel 3. Uji Ketahanan Anti-Aliasing pada Pulsa Tajam ($\alpha = 0{,}10\text{ m}^{-2}$, $\sigma_x = 2{,}236\text{ m}$, $\Delta x = 0{,}244\text{ m}$).</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Litologi Medium</th>
+              <th>Galat Spektrum Awal $\|\hat{u}_{\text{FFT}} - \hat{u}_{\text{Kreyszig}}\|_\infty$ ($\text{m}^2$)</th>
+              <th>Galat $L_\infty$ pada $t = 0{,}05\text{ s}$ (m)</th>
+              <th>Galat $L_\infty$ pada $t = 0{,}10\text{ s}$ (m)</th>
+              <th>Galat $L_\infty$ pada $t = 0{,}15\text{ s}$ (m)</th>
+              <th>Galat $L_2$ RMSE Maks (m)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Batupasir Jenuh Gas ($2200\text{ m/s}$)</td>
+              <td class="num">5,144e-16</td>
+              <td class="num">6,106e-16</td>
+              <td class="num">1,388e-15</td>
+              <td class="num">2,720e-15</td>
+              <td class="num">3,504e-16</td>
+            </tr>
+            <tr>
+              <td>Batugamping Kompak ($4500\text{ m/s}$)</td>
+              <td class="num">5,144e-16</td>
+              <td class="num">1,166e-15</td>
+              <td class="num">2,387e-15</td>
+              <td class="num">4,774e-15</td>
+              <td class="num">6,841e-16</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>5.2 Makna Fisika Batuan (<em>Rock Physics</em>) &amp; Eksplorasi Hidrokarbon</h3>
+      <ul>
+        <li><strong>Efek Substitusi Fluida Gassmann pada Batupasir Jenuh Gas ($c_1 = 2200\text{ m/s}$):</strong> Keterdapatan gas hidrokarbon yang sangat kompresibel di dalam pori batupasir menurunkan modulus ruah efektif (<em>bulk modulus</em> $K$) secara drastis dibandingkan batupasir jenuh air asin (<em>brine</em>), sementara modulus geser $\mu$ relatif konstan. Penurunan $c_1$ memicu anomali keterlambatan waktu tempuh (<em>velocity push-down</em>) dan kontras impedansi akustik negatif yang tampak sebagai <em>bright spot</em> pada penampang seismik refleksi.</li>
+        <li><strong>Kekakuan Matriks Karbonat pada Batugamping Kompak ($c_2 = 4500\text{ m/s}$):</strong> Sementasi kalsit yang rapat dengan porositas rendah menghasilkan modulus elastis tinggi sehingga gelombang menempuh jarak lebih dari dua kali lipat dalam selang waktu yang sama ($675\text{ m}$ vs $330\text{ m}$ pada $t = 0{,}15\text{ s}$). Namun, untuk ukuran panjang gelombang yang setara, litologi berkecepatan tinggi menuntut frekuensi sumber $f = \frac{c\omega}{2\pi}$ yang lebih tinggi agar mampu memisahkan batas lapisan tipis (kriteria resolusi vertikal Rayleigh $\Delta z_{\min} \approx \lambda/4 = \frac{c}{4f}$).</li>
+        <li><strong>Dilema Operasional Akuisisi Seismik:</strong> Mempertajam pulsa ($\alpha$ besar) memperkecil $\text{FWHM}_x$, tetapi menuntut pita frekuensi hingga ratusan Hertz (<strong>Gambar 5</strong>). Di lapangan migas, bumi bertindak sebagai penapis lolos-rendah (<em>low-pass filter</em>) akibat atenuasi anelastis ($Q$-<em>attenuation</em>), terlebih di zona reservoar gas, sehingga perancang survei harus menyeimbangkan energi sumber (<em>Vibroseis sweep</em> / <em>airgun</em>) antara penetrasi kedalaman dan resolusi vertikal.</li>
+      </ul>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 6: KODE SIMULASI PYTHON TERVERIFIKASI                          -->
+    <!-- ===================================================================== -->
+    <section id="kode" class="section-card">
+      <div class="section-header">
+        <h2>6. Kode Simulasi Python Terverifikasi</h2>
+        <span class="section-tag">Python 3 + NumPy + SciPy + Matplotlib</span>
+      </div>
+      <p>
+        Kode inti di bawah ini diambil langsung dari modul <code>simulation/main_simulation.py</code> dan <code>simulation/generate_qr.py</code> untuk menjamin keterulangan (<em>reproducibility</em>) penuh seluruh angka dan grafik.
+      </p>
+
+      <div class="code-tabs">
+        <div class="btn-row">
+          <button type="button" class="btn active" data-code-tab="solver">Inti Solver Spektral FFT (main_simulation.py)</button>
+          <button type="button" class="btn" data-code-tab="qr">Generator QR Level-H (generate_qr.py)</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" data-copy-target="code-solver-src">📋 Salin Kode Solver</button>
+        </div>
+      </div>
+
+      <div data-code-pane="solver">
+        <pre class="code-block"><code id="code-solver-src" class="language-python">import math
+import numpy as np
+from scipy import fft
+
+# Parameter Litologi &amp; Pulsa Sumber Gaussian
+A_AMP = 1.0
+ALPHA_MAIN = 0.01      # Pulsa lebar [m^-2]
+ALPHA_SHARP = 0.10     # Pulsa tajam [m^-2]
+C_SANDSTONE = 2200.0   # Batupasir jenuh gas [m/s]
+C_LIMESTONE = 4500.0   # Batugamping kompak [m/s]
+SNAPSHOTS = [0.00, 0.05, 0.10, 0.15]
+
+# Desain Grid Anti-Wrap-Around &amp; Anti-Aliasing
+N_GRID = 8192
+DOMAIN_LENGTH = 2000.0                      # x in [-1000, 1000) m
+dx = DOMAIN_LENGTH / N_GRID                 # dx = 0.244140625 m
+x = np.arange(-N_GRID // 2, N_GRID // 2, dtype=np.float64) * dx
+omega = 2.0 * np.pi * fft.fftshift(fft.fftfreq(N_GRID, d=dx))
+
+def analytical_kreyszig_spectrum_t0(omega_arr: np.ndarray, amp: float, alpha: float) -&gt; np.ndarray:
+    """Spektrum awal analitik konvensi uniter Kreyszig: (A / sqrt(2*alpha)) * exp(-omega^2 / (4*alpha))."""
+    return (amp / np.sqrt(2.0 * alpha)) * np.exp(-(omega_arr ** 2) / (4.0 * alpha))
+
+def analytical_dalembert(x_arr: np.ndarray, t: float, c: float, amp: float, alpha: float) -&gt; np.ndarray:
+    """Solusi eksplisit inversi Fourier / rumus d'Alembert."""
+    return 0.5 * amp * (
+        np.exp(-alpha * ((x_arr - c * t) ** 2)) + np.exp(-alpha * ((x_arr + c * t) ** 2))
+    )
+
+def numerical_fft_propagate(u0: np.ndarray, omega_arr: np.ndarray, dx_step: float, c: float, t: float):
+    """
+    Propagasi spektral scipy.fft yang diselaraskan secara eksak dengan konvensi uniter Kreyszig:
+      1. ifftshift menempatkan titik pusat x = 0 ke indeks 0 (bebas galat fasa linier).
+      2. Faktor (dx / sqrt(2*pi)) menyamakan skala DFT dengan integral kontinu Kreyszig.
+      3. Perkalian cos(c * omega * t) menyelesaikan PDB spektral tanpa dispersi numerik.
+    """
+    u_hat_0 = fft.fftshift((dx_step / np.sqrt(2.0 * np.pi)) * fft.fft(fft.ifftshift(u0)))
+    u_hat_t = u_hat_0 * np.cos(c * omega_arr * t)
+    u_fft_t = fft.fftshift(
+        fft.ifft(fft.ifftshift(u_hat_t) * (np.sqrt(2.0 * np.pi) / dx_step))
+    ).real
+    return u_fft_t, u_hat_t
+
+# Contoh eksekusi verifikasi pada t = 0.15 s
+u0_main = A_AMP * np.exp(-ALPHA_MAIN * (x ** 2))
+for name, c_val in [("Batupasir Jenuh Gas", C_SANDSTONE), ("Batugamping Kompak", C_LIMESTONE)]:
+    for t_val in SNAPSHOTS:
+        u_ex = analytical_dalembert(x, t_val, c_val, A_AMP, ALPHA_MAIN)
+        u_num, _ = numerical_fft_propagate(u0_main, omega, dx, c_val, t_val)
+        l_inf = np.max(np.abs(u_num - u_ex))
+        rmse = np.sqrt(np.mean((u_num - u_ex) ** 2))
+        print(f"{name:20s} | t={t_val:.2f} s | puncak=+-{c_val*t_val:5.1f} m | L_inf={l_inf:.3e} m | RMSE={rmse:.3e} m")</code></pre>
+      </div>
+
+      <div data-code-pane="qr" style="display:none;">
+        <pre class="code-block"><code class="language-python"># Regenerasi QR Code High-Resolution (300 DPI PNG &amp; Vektor SVG, Error Correction Level H)
+# Jalankan dari root repositori setelah URL GitHub Pages aktif:
+#
+#   python simulation/generate_qr.py --url "https://thya1.github.io/seismic-1d-fourier/"
+#
+# Output otomatis diperbarui di:
+#   - simulation/outputs/figures/qr_github_pages.png          (300 DPI murni)
+#   - simulation/outputs/figures/qr_github_pages_labeled.png  (Kartu berlabel siap poster/laporan)
+#   - simulation/outputs/figures/qr_github_pages.svg          (Vektor skalabel tanpa pecah)
+#   - docs/assets/                                            (Salinan web statis)</code></pre>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 7: KONTRIBUSI TIM, QR CODE, DEKLARASI AI, & DAFTAR PUSTAKA      -->
+    <!-- ===================================================================== -->
+    <section id="tim" class="section-card">
+      <div class="section-header">
+        <h2>7. Kontribusi Anggota, QR Akses, Deklarasi AI, &amp; Daftar Pustaka</h2>
+        <span class="section-tag">Transparansi Akademik</span>
+      </div>
+
+      <h3>7.1 Rincian Pembagian Tugas &amp; Kontribusi Anggota Kelompok</h3>
+      <div class="team-grid">
+        <div class="member-card">
+          <h4>Timothy Allen Listiyono</h4>
+          <span class="member-nim">NIM: 12225090</span>
+          <p>Penurunan analitik Transformasi Fourier sesuai konvensi uniter Kreyszig, pembuktian kesetaraan rumus d'Alembert, serta validasi konsistensi dimensi seluruh persamaan.</p>
+        </div>
+        <div class="member-card">
+          <h4>Yosephine Tripena Lumbanbatu</h4>
+          <span class="member-nim">NIM: 12225031</span>
+          <p>Perancangan grid anti-<em>aliasing</em>/<em>wrap-around</em>, implementasi solver spektral Python (<code>scipy.fft</code>), dan kuantifikasi galat numerik ($L_\infty$ &amp; $L_2$ RMSE).</p>
+        </div>
+        <div class="member-card">
+          <h4>Ligia Putri Patricia Freitas</h4>
+          <span class="member-nim">NIM: 12225004</span>
+          <p>Pembuatan kelima visualisasi publikasi 300 DPI (PNG &amp; SVG), generator QR Code Level-H, serta pengembangan portal simulasi interaktif GitHub Pages.</p>
+        </div>
+        <div class="member-card">
+          <h4>Mawar Desrilya</h4>
+          <span class="member-nim">NIM: 12225066</span>
+          <p>Interpretasi fisika batuan (<em>rock physics</em>) eksplorasi migas dan penyusunan struktur naskah laporan teknis utama.</p>
+        </div>
+        <div class="member-card">
+          <h4>Ginting, Keisha Keiana</h4>
+          <span class="member-nim">NIM: 12225060</span>
+          <p>Finalisasi laporan teknis, kurasi daftar pustaka terverifikasi, deklarasi pemanfaatan AI, dan <em>quality assurance</em> menyeluruh.</p>
+        </div>
+      </div>
+
+      <h3>7.2 Kartu QR Code Lampiran Digital (Error Correction Level H)</h3>
+      <div class="qr-showcase">
+        <img src="assets/qr_github_pages.svg" alt="QR Code Lampiran GitHub Pages" />
+        <div>
+          <p>
+            <strong>Target URL Saat Ini:</strong> <code>https://thya1.github.io/seismic-1d-fourier/</code><br />
+            QR Code dikodekan menggunakan standar <strong>ISO/IEC 18004 Level H</strong> (ketahanan koreksi galat hingga 30% modul tertutup/rusak) sehingga tetap terbaca cepat ketika dicetak pada laporan fisik maupun poster akademik A0/A1. Untuk memperbarui URL setelah repositori GitHub diaktifkan, jalankan perintah:
+          </p>
+          <p><code>python simulation/generate_qr.py --url "https://username-anda.github.io/nama-repo/"</code></p>
+        </div>
+      </div>
+
+      <h3>7.3 Deklarasi Pemanfaatan Kecerdasan Artifisial (AI)</h3>
+      <div class="callout-box">
+        Dalam pengerjaan proyek ini, perangkat bantu berbasis kecerdasan artifisial generatif dimanfaatkan secara bertanggung jawab sebagai asisten pemrograman (penyusunan struktur kode visualisasi Matplotlib 300 DPI, antarmuka HTML5 Canvas interaktif, dan pemeriksaan kerapian sintaks LaTeX). Seluruh penurunan matematis berkonvensi Kreyszig, pemilihan parameter cepat rambat litologi batuan, penyelarasan normalisasi diskrit <code>scipy.fft</code>, verifikasi silang galat numerik terhadap solusi eksak d'Alembert, serta interpretasi fisis eksplorasi migas telah diperiksa, diuji ulang secara independen, dan dipertanggungjawabkan sepenuhnya oleh seluruh anggota kelompok.
+      </div>
+
+      <h3 id="pustaka">7.4 Daftar Pustaka Terverifikasi</h3>
+      <ol>
+        <li><strong>Kreyszig, E.</strong> (2011). <em>Advanced Engineering Mathematics</em> (10th ed.). Hoboken, NJ: John Wiley &amp; Sons. (Bab 11: Fourier Analysis; Bab 12: Partial Differential Equations).</li>
+        <li><strong>Mavko, G., Mukerji, T., &amp; Dvorkin, J.</strong> (2020). <em>The Rock Physics Handbook</em> (3rd ed.). Cambridge: Cambridge University Press.</li>
+        <li><strong>Sheriff, R. E., &amp; Geldart, L. P.</strong> (1995). <em>Exploration Seismology</em> (2nd ed.). Cambridge: Cambridge University Press.</li>
+        <li><strong>Telford, W. M., Geldart, L. P., &amp; Sheriff, R. E.</strong> (1990). <em>Applied Geophysics</em> (2nd ed.). Cambridge: Cambridge University Press.</li>
+        <li><strong>Yilmaz, Ö.</strong> (2001). <em>Seismic Data Analysis: Processing, Inversion, and Interpretation of Seismic Data</em> (Vols. 1–2). Tulsa, OK: Society of Exploration Geophysicists (SEG).</li>
+        <li><strong>Virtanen, P., Gommers, R., Oliphant, T. E., et al.</strong> (2020). SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python. <em>Nature Methods</em>, 17, 261–272.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <!-- LIGHTBOX MODAL -->
+  <div class="lightbox" id="lightbox-modal" role="dialog" aria-modal="true" aria-label="Pratinjau Gambar Resolusi Penuh">
+    <button type="button" class="lightbox-close" id="lightbox-close">✕ Tutup</button>
+    <img id="lightbox-img" src="" alt="Pratinjau Gambar 300 DPI" />
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <strong>Propagasi Gelombang Seismik 1D pada Lapisan Batuan (Transformasi Fourier — Konvensi Kreyszig)</strong><br />
+      [ISI NAMA MATA KULIAH] &bull; [ISI NOMOR/NAMA KELOMPOK] &bull; Siap Deploy ke GitHub Pages (Folder <code>/docs</code>)
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
